@@ -85,12 +85,12 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({
                 className="mt-6 font-display font-extrabold tracking-tight text-white text-balance leading-[1.08]"
                 style={{ fontSize: 'clamp(2rem, 3.6vw, 3rem)' }}
               >
-                Three in a row. Twenty stages to master.
+                Three in a row. 100 levels to master.
               </h1>
 
               <p className="mt-3 text-sm sm:text-base text-zinc-300 leading-relaxed">
                 Play classic local two-player, battle adaptive bots, climb the
-                20-level Championship, or challenge friends online via room
+                100-level Championship, or challenge friends online via room
                 codes.
               </p>
             </div>

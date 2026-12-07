@@ -10,7 +10,12 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { BotDifficulty } from '../game/bot';
-import { getNextUnlockLevel } from '../game/campaign';
+import {
+  CAMPAIGN_CHAPTERS,
+  TOTAL_CAMPAIGN_LEVELS,
+  getCurrentCampaignLevelNumber,
+  getNextUnlockLevel,
+} from '../game/campaign';
 
 export type SelectedMode =
   | { kind: 'local' }
@@ -39,6 +44,17 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
   const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('medium');
   const { activePlayer } = useAuth();
   const nextLevel = getNextUnlockLevel(activePlayer.completedLevels);
+  const currentLevelNum = getCurrentCampaignLevelNumber(
+    activePlayer.completedLevels
+  );
+  const completedCount = activePlayer.completedLevels.length;
+  const progressPercent = Math.min(
+    100,
+    Math.round((completedCount / TOTAL_CAMPAIGN_LEVELS) * 100)
+  );
+  const currentChapter = nextLevel
+    ? CAMPAIGN_CHAPTERS.find((c) => c.id === nextLevel.chapter)
+    : CAMPAIGN_CHAPTERS[CAMPAIGN_CHAPTERS.length - 1];
 
   return (
     <main className="mx-auto w-full max-w-6xl px-4 sm:px-6 py-8 sm:py-10 space-y-6">
@@ -49,8 +65,8 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
             XO Saga Game Hub
           </h1>
           <p className="mt-2 text-sm sm:text-base text-zinc-300 max-w-2xl">
-            Pick a mode to play right now, climb the 20-level Championship, or
-            check Local and Global rankings.
+            Pick a mode to play right now, climb the {TOTAL_CAMPAIGN_LEVELS}
+            -level Championship Campaign, or check Local and Global rankings.
           </p>
         </div>
 
@@ -73,7 +89,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
           <div className="font-mono-nums">
             <p className="text-[11px] text-zinc-400">Levels</p>
             <p className="text-sm font-bold text-[#38BDF8]">
-              {activePlayer.completedLevels.length}/20
+              {completedCount}/{TOTAL_CAMPAIGN_LEVELS}
             </p>
           </div>
           <button
@@ -86,29 +102,64 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
         </div>
       </section>
 
-      {/* Featured Campaign & Extended Challenge Banner */}
+      {/* Featured 100-Level Campaign Banner */}
       <section
         aria-label="Championship Campaign"
         className="rounded-2xl border border-[#2A3346] bg-gradient-to-r from-[#181E2C] via-[#151A26] to-[#131720] p-6 flex flex-col md:flex-row md:items-center justify-between gap-5"
       >
-        <div className="flex items-start gap-4">
+        <div className="flex items-start gap-4 flex-1 min-w-0">
           <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/15 text-amber-300 shrink-0">
             <Trophy className="w-6 h-6" aria-hidden="true" />
           </div>
-          <div>
-            <p className="text-xs font-bold text-amber-300">
-              10-Level Championship &amp; 11–20 Extended Challenge
-            </p>
+          <div className="flex-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-xs font-bold text-amber-300">
+                100-Level Championship Campaign
+              </p>
+              <span aria-hidden="true" className="text-zinc-600">
+                ·
+              </span>
+              <span className="font-mono-nums text-xs font-semibold text-[#38BDF8]">
+                Level {currentLevelNum} of {TOTAL_CAMPAIGN_LEVELS}
+              </span>
+              {currentChapter && (
+                <>
+                  <span aria-hidden="true" className="text-zinc-600">
+                    ·
+                  </span>
+                  <span className="text-xs text-zinc-400">
+                    Chapter {currentChapter.number}: {currentChapter.title}
+                  </span>
+                </>
+              )}
+            </div>
             <h2 className="mt-1 font-display text-xl sm:text-2xl font-bold text-white">
               {nextLevel
-                ? `Next Stage: Level ${nextLevel.level} — ${nextLevel.title}`
-                : 'All 20 Stages Completed — Grandmaster'}
+                ? `Level ${nextLevel.level} of ${TOTAL_CAMPAIGN_LEVELS} — ${nextLevel.title}`
+                : `All ${TOTAL_CAMPAIGN_LEVELS} Levels Completed — Grandmaster`}
             </h2>
             <p className="mt-1 text-xs sm:text-sm text-zinc-300">
               {nextLevel
-                ? nextLevel.objective
-                : 'Replay any stage across Core Championship and Extended Challenge.'}
+                ? `${nextLevel.difficultyLabel} · ${nextLevel.objective}`
+                : 'Replay any stage across all 5 chapters of XO Saga.'}
             </p>
+            <div className="mt-3 max-w-md">
+              <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1 font-mono-nums">
+                <span>
+                  {completedCount} of {TOTAL_CAMPAIGN_LEVELS} completed
+                </span>
+                <span>{progressPercent}%</span>
+              </div>
+              <div
+                aria-hidden="true"
+                className="h-1.5 w-full rounded-full bg-[#0D1017] overflow-hidden border border-[#232936]"
+              >
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#38BDF8] to-amber-300 transition-all"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -117,7 +168,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
           onClick={onOpenCampaign}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-bold text-zinc-950 hover:bg-zinc-100 transition-colors min-h-[44px] shrink-0 whitespace-nowrap"
         >
-          <span>Open Campaign ({activePlayer.completedLevels.length}/20)</span>
+          <span>Open Campaign</span>
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </section>

@@ -82,8 +82,8 @@ service cloud.firestore {
         && data.draws >= 0
         && data.draws <= 1000000
         && data.completedLevels is list
-        && data.completedLevels.size() <= 20
-        && (data.completedLevels.size() == 0 || data.completedLevels[0] is int)
+        && data.completedLevels.size() <= 100
+        && (data.completedLevels.size() == 0 || (data.completedLevels[0] is int && data.completedLevels[0] >= 1 && data.completedLevels[0] <= 100))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -133,7 +133,7 @@ service cloud.firestore {
         && data.losses <= 1000000
         && data.completedLevelsCount is int
         && data.completedLevelsCount >= 0
-        && data.completedLevelsCount <= 20
+        && data.completedLevelsCount <= 100
         && data.isPublic == true
         && data.updatedAt is timestamp;
     }

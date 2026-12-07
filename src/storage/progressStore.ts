@@ -53,7 +53,7 @@ export function loadGuestProfile(): GuestProfile {
                 new Set(
                   p.completedLevels.filter(
                     (n): n is number =>
-                      typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20
+                      typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 100
                   )
                 )
               ).sort((a, b) => a - b)

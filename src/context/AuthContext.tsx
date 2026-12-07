@@ -197,12 +197,12 @@ async function ensureCloudProfile(firebaseUser: User): Promise<CloudUserData> {
             new Set(
               d.completedLevels.filter(
                 (n): n is number =>
-                  typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20
+                  typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 100
               )
             )
           )
             .sort((a, b) => a - b)
-            .slice(0, 20)
+            .slice(0, 100)
         : [],
     };
   }
@@ -471,7 +471,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
 
   const markLevelCompleted = useCallback(
     async (levelNum: number) => {
-      if (!Number.isInteger(levelNum) || levelNum < 1 || levelNum > 20) return;
+      if (!Number.isInteger(levelNum) || levelNum < 1 || levelNum > 100) return;
 
       if (
         sessionMode === 'signed_in' &&

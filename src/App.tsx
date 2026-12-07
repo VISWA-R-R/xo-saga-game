@@ -7,6 +7,7 @@ import { HomeMenu, SelectedMode } from './components/HomeMenu';
 import { LeaderboardView } from './components/LeaderboardView';
 import { LoadingScreen } from './components/LoadingScreen';
 import { OnlineLobby } from './components/OnlineLobby';
+import { PWAUpdateBanner } from './components/PWAUpdateBanner';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { useAuth } from './context/AuthContext';
 import { formatUserFacingFirestoreError } from './firebase';
@@ -68,6 +69,7 @@ function AppShell() {
   const { authReady, sessionMode, loadActiveProfileData, switchAccount } = useAuth();
   const [prefs, setPrefs] = useState<UserPrefs>(() => loadPrefs());
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [hasActiveMatch, setHasActiveMatch] = useState(false);
   const autoEnteredSignedInRef = useRef(false);
 
   // Check initial ?room=CODE invite query param
@@ -266,6 +268,7 @@ function AppShell() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#0B0D11] text-[#F4F6FA]">
+      <PWAUpdateBanner hasActiveMatch={hasActiveMatch} />
       <Header
         isOnline={isOnline}
         muted={prefs.muted}
@@ -348,6 +351,7 @@ function AppShell() {
             onAdvanceCampaignLevel={(nextLevel) =>
               setScreen({ kind: 'campaign_stage', level: nextLevel })
             }
+            onActiveMatchChange={setHasActiveMatch}
           />
         )}
       </div>

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Download,
+  HelpCircle,
   LogOut,
   Sparkles,
   Volume2,
@@ -34,9 +35,10 @@ export const Header: React.FC<HeaderProps> = ({
   onNavigate,
   onSwitchAccount,
 }) => {
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, isAndroid, install } =
+    usePWAInstall();
   const { activePlayer, authBusy } = useAuth();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
 
   return (
     <>
@@ -90,12 +92,18 @@ export const Header: React.FC<HeaderProps> = ({
             >
               {isOnline ? (
                 <>
-                  <Wifi className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+                  <Wifi
+                    className="w-3.5 h-3.5 text-emerald-400"
+                    aria-hidden="true"
+                  />
                   <span>Online</span>
                 </>
               ) : (
                 <>
-                  <WifiOff className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+                  <WifiOff
+                    className="w-3.5 h-3.5 text-amber-400"
+                    aria-hidden="true"
+                  />
                   <span>Offline</span>
                 </>
               )}
@@ -135,27 +143,31 @@ export const Header: React.FC<HeaderProps> = ({
               <Sparkles className="w-4 h-4" aria-hidden="true" />
             </button>
 
+            {/* Show native Install App prompt button ONLY when supported & not already installed */}
             {!isInstalled && isInstallable && (
               <button
                 type="button"
                 onClick={() => void install()}
-                aria-label="Install app"
-                title="Install XO Saga"
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#262E3E] bg-[#141822] px-2.5 py-2 text-xs font-semibold text-white hover:bg-[#1C2230] transition-colors min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] whitespace-nowrap shrink-0"
+                aria-label="Install App"
+                title="Install XO Saga as an app"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#38BDF8]/60 bg-[#38BDF8]/15 px-2.5 py-2 text-xs font-bold text-[#38BDF8] hover:bg-[#38BDF8]/25 transition-colors min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] whitespace-nowrap shrink-0"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Install</span>
+                <span>Install App</span>
               </button>
             )}
 
-            {!isInstalled && !isInstallable && isIOS && (
+            {/* When browser uses manual menu installation instead of beforeinstallprompt, offer a clear guide */}
+            {!isInstalled && !isInstallable && (
               <button
                 type="button"
-                onClick={() => setShowIOSGuide(true)}
-                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#262E3E] bg-[#141822] px-2.5 py-2 text-xs font-medium text-zinc-200 hover:bg-[#1C2230] transition-colors min-h-[40px] whitespace-nowrap shrink-0"
+                onClick={() => setShowInstallGuide(true)}
+                aria-label="How to install XO Saga from browser menu"
+                title="How to install XO Saga"
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-[#262E3E] bg-[#141822] px-2.5 py-2 text-xs font-medium text-zinc-200 hover:bg-[#1C2230] transition-colors min-h-[40px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] whitespace-nowrap shrink-0"
               >
-                <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Install</span>
+                <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Install Guide</span>
               </button>
             )}
 
@@ -210,32 +222,83 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
       </header>
 
-      {showIOSGuide && (
+      {showInstallGuide && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-labelledby="ios-install-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          aria-labelledby="pwa-install-guide-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
         >
-          <div className="w-full max-w-sm rounded-2xl border border-[#262E3E] bg-[#131720] p-6 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#262E3E] bg-[#131720] p-6 shadow-xl">
             <h2
-              id="ios-install-title"
+              id="pwa-install-guide-title"
               className="font-display text-lg font-bold text-white"
             >
-              Install XO Saga on iOS
+              Install XO Saga as a Web App
             </h2>
-            <p className="mt-2 text-sm text-zinc-300 leading-relaxed">
-              1. Tap the <strong>Share</strong> icon in Safari&apos;s toolbar.
-              <br />
-              2. Scroll down and select <strong>Add to Home Screen</strong> to
-              play Local and Bot modes offline anytime.
+            <p className="mt-2 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+              Your browser can install XO Saga from its menu so it opens in its
+              own window and runs Local, Bot, and Campaign modes offline.
             </p>
+
+            <div className="mt-4 space-y-3 text-xs sm:text-sm text-zinc-200">
+              {isIOS ? (
+                <div className="rounded-xl border border-[#252E42] bg-[#0D1017] p-3">
+                  <p className="font-semibold text-white">iOS Safari</p>
+                  <p className="mt-1 text-zinc-300">
+                    Tap the <strong>Share</strong> icon in Safari&apos;s
+                    toolbar, then choose <strong>Add to Home Screen</strong>.
+                  </p>
+                </div>
+              ) : isAndroid ? (
+                <div className="rounded-xl border border-[#252E42] bg-[#0D1017] p-3">
+                  <p className="font-semibold text-white">
+                    Android Browser Menu
+                  </p>
+                  <p className="mt-1 text-zinc-300">
+                    Open your browser&apos;s <strong>⋮ menu</strong> and select{' '}
+                    <strong>Install app</strong> or{' '}
+                    <strong>Add to Home screen</strong>.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="rounded-xl border border-[#252E42] bg-[#0D1017] p-3">
+                    <p className="font-semibold text-white">
+                      Desktop (Chrome / Edge)
+                    </p>
+                    <p className="mt-1 text-zinc-300">
+                      Click the <strong>Install</strong> icon on the right side
+                      of the address bar, or open the browser menu and select{' '}
+                      <strong>Install XO Saga</strong>.
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#252E42] bg-[#0D1017] p-3">
+                    <p className="font-semibold text-white">
+                      Mobile (Android / iOS)
+                    </p>
+                    <p className="mt-1 text-zinc-300">
+                      On Android Chrome tap <strong>⋮ → Install app</strong>. On
+                      iPhone/iPad Safari tap{' '}
+                      <strong>Share → Add to Home Screen</strong>.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <p className="mt-3 text-[11px] text-zinc-400 leading-relaxed">
+              Note: This installs XO Saga directly from the web as a
+              Progressive Web App (PWA) and does not create a Google Play Store
+              listing or native Android APK.
+            </p>
+
             <button
               type="button"
-              onClick={() => setShowIOSGuide(false)}
+              onClick={() => setShowInstallGuide(false)}
               className="mt-5 w-full rounded-xl bg-white py-2.5 text-sm font-bold text-zinc-950 hover:bg-zinc-100 transition-colors"
             >
-              Close
+              Got it
             </button>
           </div>
         </div>

@@ -19,9 +19,11 @@ import {
 } from 'lucide-react';
 import { BotDifficulty, chooseBotMove } from '../game/bot';
 import {
+  CAMPAIGN_CHAPTERS,
   CampaignLevel,
   StageEvaluation,
   StageProgressStats,
+  TOTAL_CAMPAIGN_LEVELS,
   evaluateStageStatus,
   getCampaignLevel,
   getStageMatchConfig,
@@ -63,6 +65,7 @@ interface GameViewProps {
   onStartNewOnlineRoom: () => void;
   onBackToCampaign?: () => void;
   onAdvanceCampaignLevel?: (nextLevel: CampaignLevel) => void;
+  onActiveMatchChange?: (hasActiveMatch: boolean) => void;
 }
 
 type ConfirmAction =
@@ -79,6 +82,7 @@ export const GameView: React.FC<GameViewProps> = ({
   onStartNewOnlineRoom,
   onBackToCampaign,
   onAdvanceCampaignLevel,
+  onActiveMatchChange,
 }) => {
   const isCampaign = mode.kind === 'campaign';
   const campaignLevel = isCampaign ? mode.level : null;
@@ -407,6 +411,18 @@ export const GameView: React.FC<GameViewProps> = ({
   const activeOutcome = onlineRoom ? onlineRoom.outcome : outcome;
   const activeScores = onlineRoom ? onlineRoom.scores : scores;
   const activeRoundNumber = onlineRoom ? onlineRoom.roundNumber : roundNumber;
+
+  const hasActiveMatchInProgress =
+    mode.kind === 'online'
+      ? Boolean(onlineRoom && onlineRoom.phase !== 'abandoned' && (onlineRoom.phase === 'playing' || countMoves(onlineRoom.board) > 0))
+      : !showBriefing && activeOutcome.status === 'playing' && countMoves(activeBoard) > 0;
+
+  useEffect(() => {
+    onActiveMatchChange?.(hasActiveMatchInProgress);
+    return () => {
+      onActiveMatchChange?.(false);
+    };
+  }, [hasActiveMatchInProgress, onActiveMatchChange]);
 
   const canInteract = useMemo(() => {
     if (showBriefing) return false;
@@ -814,14 +830,14 @@ export const GameView: React.FC<GameViewProps> = ({
               {campaignLevel ? (
                 <>
                   <span>
-                    {campaignLevel.tier === 'core'
-                      ? 'Core Championship'
-                      : 'Extended Challenge'}
+                    {CAMPAIGN_CHAPTERS.find((c) => c.id === campaignLevel.chapter)?.title ??
+                      'Championship'}
                   </span>
                   <span aria-hidden="true"> · </span>
                   <span>
-                    Match {Math.min(stageMatchIndex + 1, campaignLevel.totalMatches)}{' '}
-                    of {campaignLevel.totalMatches}
+                    Level {campaignLevel.level}/{TOTAL_CAMPAIGN_LEVELS} · Match{' '}
+                    {Math.min(stageMatchIndex + 1, campaignLevel.totalMatches)} of{' '}
+                    {campaignLevel.totalMatches}
                   </span>
                 </>
               ) : (
@@ -1155,11 +1171,11 @@ export const GameView: React.FC<GameViewProps> = ({
                 </h2>
                 <p className="mt-1 text-xs sm:text-sm text-zinc-200">
                   {stageEvaluation === 'passed'
-                    ? campaignLevel.level === 10
-                      ? 'Core Championship complete! Extended Challenge Levels 11–20 are now unlocked.'
-                      : campaignLevel.level === 20
-                        ? 'Congratulations — you completed all 20 stages of XO Saga!'
-                        : `Stage passed with ${stageStats.points} pts (${stageStats.wins}W / ${stageStats.draws}D / ${stageStats.losses}L).`
+                    ? campaignLevel.level === TOTAL_CAMPAIGN_LEVELS
+                      ? `Congratulations — you completed all ${TOTAL_CAMPAIGN_LEVELS} levels of XO Saga!`
+                      : campaignLevel.level % 20 === 0
+                        ? `Chapter ${campaignLevel.level / 20} complete! Chapter ${campaignLevel.level / 20 + 1} (Level ${campaignLevel.level + 1}) is now unlocked.`
+                        : `Stage passed with ${stageStats.points} pts (${stageStats.wins}W / ${stageStats.draws}D / ${stageStats.losses}L). Level ${campaignLevel.level + 1} unlocked!`
                     : stageStats.losses > campaignLevel.maxLosses
                       ? `Exceeded maximum allowed losses (${campaignLevel.maxLosses}). Retry the stage to advance.`
                       : `Finished with ${stageStats.points} pts and ${stageStats.wins} wins (needed ${campaignLevel.minPoints} pts and ${campaignLevel.minWins}+ wins).`}

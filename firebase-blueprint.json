@@ -48,7 +48,7 @@
         },
         "completedLevels": {
           "type": "array",
-          "description": "Sorted list of completed campaign level numbers (1-20)."
+          "description": "Sorted list of completed campaign level numbers (1-100)."
         },
         "createdAt": {
           "type": "string",
@@ -110,7 +110,7 @@
         },
         "completedLevelsCount": {
           "type": "integer",
-          "description": "Number of campaign levels completed (0-20)."
+          "description": "Number of campaign levels completed (0-100)."
         },
         "isPublic": {
           "type": "boolean",

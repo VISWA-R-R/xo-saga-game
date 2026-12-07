@@ -11,16 +11,16 @@ export default defineConfig(() => {
       react(),
       tailwindcss(),
       VitePWA({
-        registerType: 'autoUpdate',
-        includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+        registerType: 'prompt',
+        includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
           name: 'XO Saga — Tic-Tac-Toe',
           short_name: 'XO Saga',
           description:
             'XO Saga: Play Tic-Tac-Toe locally, offline against an adaptive AI bot, or online in real time.',
-          theme_color: '#F6F5F0',
-          background_color: '#F6F5F0',
+          theme_color: '#0B0D11',
+          background_color: '#0B0D11',
           display: 'standalone',
           start_url: '/',
           scope: '/',

@@ -17,6 +17,7 @@ import {
   FriendlyFirestoreError,
   formatUserFacingFirestoreError,
 } from '../firebase';
+import { TOTAL_CAMPAIGN_LEVELS } from '../game/campaign';
 import { LeaderboardEntryRecord } from '../storage/progressStore';
 
 interface LeaderboardViewProps {
@@ -444,7 +445,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             <div>
               <p className="text-[11px] text-zinc-400">Levels</p>
               <p className="text-lg font-bold text-[#38BDF8]">
-                {champion.completedLevelsCount}/20
+                {champion.completedLevelsCount}/{TOTAL_CAMPAIGN_LEVELS}
               </p>
             </div>
           </div>
@@ -522,7 +523,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                           {entry.wins} / {entry.draws} / {entry.losses}
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono-nums text-zinc-300">
-                          {entry.completedLevelsCount}/20
+                          {entry.completedLevelsCount}/{TOTAL_CAMPAIGN_LEVELS}
                         </td>
                       </tr>
                     );

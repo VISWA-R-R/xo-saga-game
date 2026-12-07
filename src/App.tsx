@@ -278,6 +278,7 @@ function AppShell() {
           setPrefs((p) => ({ ...p, reducedMotion: !p.reducedMotion }))
         }
         activeNav={activeNav}
+        hasActiveMatch={hasActiveMatch}
         onNavigate={handleNavigate}
         onSwitchAccount={() => void handleSwitchAccount()}
       />

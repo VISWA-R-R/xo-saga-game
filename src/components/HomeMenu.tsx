@@ -70,32 +70,34 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-[#232936] bg-[#131720] px-4 py-3 shrink-0">
-          <div>
+        <div className="flex flex-wrap items-center justify-between sm:justify-start gap-x-4 gap-y-3 rounded-2xl border border-[#232936] bg-[#131720] px-4 py-3 w-full lg:w-auto shrink-0">
+          <div className="min-w-0">
             <p className="text-[11px] text-zinc-400">
               {activePlayer.mode === 'signed_in'
                 ? 'Signed in · Cloud Synced'
                 : 'Guest · Saved on Device'}
             </p>
-            <p className="font-display text-sm font-bold text-white">
+            <p className="font-display text-sm font-bold text-white truncate max-w-[160px] sm:max-w-none">
               {activePlayer.displayName}
             </p>
           </div>
-          <span aria-hidden="true" className="h-8 w-px bg-[#242B3B]" />
-          <div className="font-mono-nums">
-            <p className="text-[11px] text-zinc-400">Points</p>
-            <p className="text-sm font-bold text-white">{activePlayer.points}</p>
-          </div>
-          <div className="font-mono-nums">
-            <p className="text-[11px] text-zinc-400">Levels</p>
-            <p className="text-sm font-bold text-[#38BDF8]">
-              {completedCount}/{TOTAL_CAMPAIGN_LEVELS}
-            </p>
+          <span aria-hidden="true" className="hidden sm:block h-8 w-px bg-[#242B3B]" />
+          <div className="flex items-center gap-4">
+            <div className="font-mono-nums">
+              <p className="text-[11px] text-zinc-400">Points</p>
+              <p className="text-sm font-bold text-white">{activePlayer.points}</p>
+            </div>
+            <div className="font-mono-nums">
+              <p className="text-[11px] text-zinc-400">Levels</p>
+              <p className="text-sm font-bold text-[#38BDF8]">
+                {completedCount}/{TOTAL_CAMPAIGN_LEVELS}
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onOpenLeaderboard}
-            className="rounded-lg border border-[#2D3548] bg-[#1A202E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#222A3C] transition-colors"
+            className="rounded-lg border border-[#2D3548] bg-[#1A202E] px-3 py-2 text-xs font-semibold text-white hover:bg-[#222A3C] transition-colors min-h-[38px]"
           >
             Leaderboard
           </button>
@@ -335,11 +337,11 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
             </p>
           </div>
 
-          <div className="mt-6 pt-4 border-t border-[#1F2533] grid grid-cols-2 gap-2.5">
+          <div className="mt-6 pt-4 border-t border-[#1F2533] grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <button
               type="button"
               onClick={() => onSelectMode({ kind: 'local' })}
-              className="rounded-xl border border-[#2D3548] bg-[#1A202E] px-3 py-3 text-xs sm:text-sm font-bold text-white hover:bg-[#222A3C] transition-colors min-h-[44px] whitespace-nowrap"
+              className="rounded-xl border border-[#2D3548] bg-[#1A202E] px-3 py-3 text-xs sm:text-sm font-bold text-white hover:bg-[#222A3C] transition-colors min-h-[44px]"
             >
               Offline Local 2P
             </button>
@@ -348,7 +350,7 @@ export const HomeMenu: React.FC<HomeMenuProps> = ({
               onClick={() =>
                 onSelectMode({ kind: 'bot', difficulty: botDifficulty })
               }
-              className="rounded-xl border border-[#2D3548] bg-[#1A202E] px-3 py-3 text-xs sm:text-sm font-bold text-white hover:bg-[#222A3C] transition-colors min-h-[44px] whitespace-nowrap"
+              className="rounded-xl border border-[#2D3548] bg-[#1A202E] px-3 py-3 text-xs sm:text-sm font-bold text-white hover:bg-[#222A3C] transition-colors min-h-[44px]"
             >
               Offline vs Bot
             </button>

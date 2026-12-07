@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import express from 'express';
+import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -580,13 +581,78 @@ function handleMessage(ws: WebSocket, raw: string): void {
   }
 }
 
+interface VersionPayload {
+  version: string;
+  buildId: string;
+  builtAt: string;
+}
+
+function resolveVersionPayload(): VersionPayload {
+  const pkgPath = path.resolve(__dirname, 'package.json');
+  let pkgVersion = '1.2.0';
+  try {
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) as {
+      version?: string;
+    };
+    if (pkg.version) pkgVersion = pkg.version;
+  } catch {
+    // Fallback to default
+  }
+
+  if (process.env.NODE_ENV === 'production') {
+    const distVersionPath = path.resolve(__dirname, 'dist', 'version.json');
+    try {
+      const parsed = JSON.parse(
+        fs.readFileSync(distVersionPath, 'utf8')
+      ) as Partial<VersionPayload>;
+      if (parsed.buildId) {
+        return {
+          version: parsed.version || pkgVersion,
+          buildId: parsed.buildId,
+          builtAt: parsed.builtAt || new Date().toISOString(),
+        };
+      }
+    } catch {
+      // Fallback if dist/version.json is missing
+    }
+  }
+
+  return {
+    version: pkgVersion,
+    buildId: process.env.XO_SAGA_BUILD_ID || 'dev',
+    builtAt: process.env.XO_SAGA_BUILT_AT || new Date().toISOString(),
+  };
+}
+
 async function bootstrap(): Promise<void> {
+  if (process.env.NODE_ENV !== 'production') {
+    if (!process.env.XO_SAGA_BUILT_AT) {
+      process.env.XO_SAGA_BUILT_AT = new Date().toISOString();
+    }
+    if (!process.env.XO_SAGA_BUILD_ID) {
+      process.env.XO_SAGA_BUILD_ID = `dev-${crypto.randomBytes(4).toString('hex')}`;
+    }
+  }
+
   const app = express();
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true, activeRooms: rooms.size });
   });
+
+  const sendVersionJson = (_req: express.Request, res: express.Response) => {
+    res.setHeader(
+      'Cache-Control',
+      'no-store, no-cache, must-revalidate, proxy-revalidate'
+    );
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.json(resolveVersionPayload());
+  };
+
+  app.get('/api/version', sendVersionJson);
+  app.get('/version.json', sendVersionJson);
 
   app.get('/api/rooms/:code', (req, res) => {
     const code = normalizeRoomCode(req.params.code || '');
@@ -653,8 +719,30 @@ async function bootstrap(): Promise<void> {
 
   if (process.env.NODE_ENV === 'production') {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        setHeaders: (res, filePath) => {
+          const base = path.basename(filePath);
+          if (
+            base === 'sw.js' ||
+            base === 'registerSW.js' ||
+            base === 'manifest.webmanifest' ||
+            base === 'version.json' ||
+            base === 'index.html'
+          ) {
+            res.setHeader(
+              'Cache-Control',
+              'no-store, no-cache, must-revalidate, proxy-revalidate'
+            );
+          }
+        },
+      })
+    );
     app.get('*', (_req, res) => {
+      res.setHeader(
+        'Cache-Control',
+        'no-store, no-cache, must-revalidate, proxy-revalidate'
+      );
       res.sendFile(path.join(distDir, 'index.html'));
     });
   } else {

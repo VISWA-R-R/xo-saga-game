@@ -11,6 +11,10 @@ export function usePWAInstall() {
   const [isInstalled, setIsInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [isAndroid, setIsAndroid] = useState(false);
+  const [isInIframe, setIsInIframe] = useState(false);
+  const [installOutcome, setInstallOutcome] = useState<
+    'idle' | 'accepted' | 'dismissed'
+  >('idle');
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(display-mode: standalone)');
@@ -25,6 +29,12 @@ export function usePWAInstall() {
 
     checkStandalone();
 
+    try {
+      setIsInIframe(window.self !== window.top);
+    } catch {
+      setIsInIframe(true);
+    }
+
     const userAgent = window.navigator.userAgent.toLowerCase();
     setIsIOS(/iphone|ipad|ipod/.test(userAgent));
     setIsAndroid(/android/.test(userAgent));
@@ -37,6 +47,7 @@ export function usePWAInstall() {
     const handleAppInstalled = () => {
       setIsInstalled(true);
       setDeferredPrompt(null);
+      setInstallOutcome('accepted');
     };
 
     mediaQuery.addEventListener('change', checkStandalone);
@@ -53,16 +64,16 @@ export function usePWAInstall() {
     };
   }, []);
 
-  const install = async (): Promise<boolean> => {
-    if (!deferredPrompt) return false;
+  const install = async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
+    if (!deferredPrompt) return 'unavailable';
     await deferredPrompt.prompt();
     const { outcome } = await deferredPrompt.userChoice;
+    setInstallOutcome(outcome);
     if (outcome === 'accepted') {
       setIsInstalled(true);
       setDeferredPrompt(null);
-      return true;
     }
-    return false;
+    return outcome;
   };
 
   return {
@@ -70,6 +81,8 @@ export function usePWAInstall() {
     isInstalled,
     isIOS,
     isAndroid,
+    isInIframe,
+    installOutcome,
     install,
   };
 }

@@ -9,11 +9,18 @@ interface PWAUpdateBannerProps {
 export const PWAUpdateBanner: React.FC<PWAUpdateBannerProps> = ({
   hasActiveMatch,
 }) => {
-  const { needRefresh, isUpdating, applyUpdate, dismissUpdate } = usePWAUpdate();
+  const {
+    needRefresh,
+    bannerDismissed,
+    isUpdating,
+    remoteVersion,
+    applyUpdate,
+    dismissBanner,
+  } = usePWAUpdate();
   const [confirmActiveMatch, setConfirmActiveMatch] = useState(false);
 
-  // Never show an update prompt unless a genuine new service worker version is waiting
-  if (!needRefresh) {
+  // Never show an update banner unless a real newer version or waiting SW is detected
+  if (!needRefresh || bannerDismissed) {
     return null;
   }
 
@@ -32,20 +39,21 @@ export const PWAUpdateBanner: React.FC<PWAUpdateBannerProps> = ({
         aria-label="App Update Available"
         className="w-full border-b border-[#38BDF8]/40 bg-[#111B2B] text-white"
       >
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-2.5 text-xs sm:text-sm">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5 px-4 sm:px-6 py-2.5 text-xs sm:text-sm">
+          <div className="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
             <RefreshCw
-              className={`w-4 h-4 text-[#38BDF8] shrink-0 ${
+              className={`w-4 h-4 text-[#38BDF8] shrink-0 mt-0.5 sm:mt-0 ${
                 isUpdating ? 'animate-spin' : ''
               }`}
               aria-hidden="true"
             />
-            <p className="text-zinc-100">
+            <p className="text-zinc-100 leading-snug">
               <strong className="font-semibold text-white">
-                Update available:
+                Update available
+                {remoteVersion ? ` (v${remoteVersion.version})` : ''}:
               </strong>{' '}
-              A new version of XO Saga is ready. A quick restart applies it
-              without losing saved progress.
+              A newer version of XO Saga is deployed. Reloading applies it while
+              keeping your saved progress.
             </p>
           </div>
 
@@ -54,16 +62,16 @@ export const PWAUpdateBanner: React.FC<PWAUpdateBannerProps> = ({
               type="button"
               disabled={isUpdating}
               onClick={handleUpdateClick}
-              className="rounded-lg bg-[#38BDF8] px-3.5 py-1.5 text-xs font-bold text-zinc-950 hover:brightness-110 disabled:opacity-60 transition-all min-h-[34px] whitespace-nowrap"
+              className="rounded-lg bg-[#38BDF8] px-3.5 py-1.5 text-xs font-bold text-zinc-950 hover:brightness-110 disabled:opacity-60 transition-all min-h-[36px] whitespace-nowrap"
             >
               {isUpdating ? 'Updating...' : 'Update now'}
             </button>
             <button
               type="button"
               disabled={isUpdating}
-              onClick={dismissUpdate}
-              aria-label="Dismiss update notification"
-              className="inline-flex items-center justify-center rounded-lg border border-[#2C3B52] bg-[#162235] p-1.5 text-zinc-300 hover:text-white transition-colors min-h-[34px] min-w-[34px]"
+              onClick={dismissBanner}
+              aria-label="Dismiss update banner for now"
+              className="inline-flex items-center justify-center rounded-lg border border-[#2C3B52] bg-[#162235] p-1.5 text-zinc-300 hover:text-white transition-colors min-h-[36px] min-w-[36px]"
             >
               <X className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -88,17 +96,17 @@ export const PWAUpdateBanner: React.FC<PWAUpdateBannerProps> = ({
                   id="pwa-update-confirm-title"
                   className="font-display text-lg font-bold text-white"
                 >
-                  Apply update after this match?
+                  Update after your active match?
                 </h2>
                 <p className="mt-1.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                  Updating restarts XO Saga to load the new version. Your saved
-                  Campaign levels, Career points, and Leaderboard stay safe,
-                  while the current active board will reset.
+                  Applying this update reloads XO Saga to load the new release.
+                  Your saved Campaign levels, Career points, and Leaderboard
+                  stay intact, while the current active board will reset.
                 </p>
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-end gap-2.5">
+            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setConfirmActiveMatch(false)}
@@ -115,7 +123,7 @@ export const PWAUpdateBanner: React.FC<PWAUpdateBannerProps> = ({
                 }}
                 className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs sm:text-sm font-bold text-zinc-950 hover:brightness-110 disabled:opacity-60 min-h-[42px]"
               >
-                {isUpdating ? 'Updating...' : 'Update & Restart'}
+                {isUpdating ? 'Updating...' : 'Update & Reload Now'}
               </button>
             </div>
           </div>

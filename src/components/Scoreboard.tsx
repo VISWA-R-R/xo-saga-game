@@ -29,10 +29,10 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
 
   return (
     <section aria-label="Match Scoreboard" className="w-full">
-      <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {/* X Team Points */}
         <div
-          className={`flex flex-col justify-between rounded-xl border p-3 sm:p-3.5 transition-all duration-150 ${
+          className={`flex flex-col justify-between rounded-xl border p-2.5 sm:p-3.5 transition-all duration-150 ${
             xActive
               ? 'bg-[#FF4D5A]/15 border-[#FF4D5A] ring-2 ring-[#FF4D5A]/25'
               : 'bg-[#131720] border-[#232936]'
@@ -64,7 +64,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
         </div>
 
         {/* Draws Card */}
-        <div className="flex flex-col justify-between rounded-xl border bg-[#131720] border-[#232936] p-3 sm:p-3.5">
+        <div className="flex flex-col justify-between rounded-xl border bg-[#131720] border-[#232936] p-2.5 sm:p-3.5">
           <div className="flex items-center justify-between">
             <span className="text-xs sm:text-sm font-semibold text-zinc-200">
               Draws
@@ -93,7 +93,7 @@ export const Scoreboard: React.FC<ScoreboardProps> = ({
 
         {/* O Team Points */}
         <div
-          className={`flex flex-col justify-between rounded-xl border p-3 sm:p-3.5 transition-all duration-150 ${
+          className={`flex flex-col justify-between rounded-xl border p-2.5 sm:p-3.5 transition-all duration-150 ${
             oActive
               ? 'bg-[#38BDF8]/15 border-[#38BDF8] ring-2 ring-[#38BDF8]/25'
               : 'bg-[#131720] border-[#232936]'

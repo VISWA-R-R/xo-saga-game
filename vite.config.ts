@@ -28,7 +28,6 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'prompt',
-        includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
           name: 'XO Saga — Tic-Tac-Toe',
@@ -64,7 +63,7 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,woff,woff2}'],
-          globIgnores: ['**/version.json'],
+          globIgnores: ['**/version.json', '**/assets/aistudio/**'],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api/, /^\/ws/, /^\/version\.json$/],
           runtimeCaching: [

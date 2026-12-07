@@ -725,6 +725,7 @@ async function bootstrap(): Promise<void> {
           const base = path.basename(filePath);
           if (
             base === 'sw.js' ||
+            base.startsWith('workbox-') ||
             base === 'registerSW.js' ||
             base === 'manifest.webmanifest' ||
             base === 'version.json' ||

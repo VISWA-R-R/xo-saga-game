@@ -28,6 +28,7 @@ interface PWAContextValue {
   remoteVersion: DeployedVersionInfo | null;
   needRefresh: boolean;
   bannerDismissed: boolean;
+  deferredUntilMatchEnds: boolean;
   offlineReady: boolean;
   isUpdating: boolean;
   swRegistered: boolean;
@@ -36,6 +37,8 @@ interface PWAContextValue {
   lastCheckedAt: number | null;
   checkForUpdates: () => Promise<UpdateCheckStatus>;
   applyUpdate: () => Promise<void>;
+  scheduleUpdateAfterMatch: () => void;
+  cancelDeferredUpdate: () => void;
   dismissBanner: () => void;
 }
 
@@ -64,7 +67,10 @@ async function fetchDeployedVersion(): Promise<DeployedVersionInfo> {
         continue;
       }
       const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json') && !contentType.includes('text/json')) {
+      if (
+        !contentType.includes('application/json') &&
+        !contentType.includes('text/json')
+      ) {
         lastError = new Error('Unexpected response format');
         continue;
       }
@@ -88,11 +94,23 @@ async function fetchDeployedVersion(): Promise<DeployedVersionInfo> {
   throw lastError ?? new Error('Unable to reach version endpoint');
 }
 
+async function clearStaticAssetCachesSafely(): Promise<void> {
+  // Only removes HTTP/CacheStorage asset caches; never touches localStorage or IndexedDB (progress/auth).
+  if (typeof window === 'undefined' || !('caches' in window)) return;
+  try {
+    const keys = await caches.keys();
+    await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+  } catch {
+    // Ignore CacheStorage cleanup errors
+  }
+}
+
 export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
   const [needRefresh, setNeedRefresh] = useState(false);
   const [bannerDismissed, setBannerDismissed] = useState(false);
+  const [deferredUntilMatchEnds, setDeferredUntilMatchEnds] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
   const [swRegistered, setSwRegistered] = useState(false);
@@ -101,7 +119,7 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
   );
   const [checkStatus, setCheckStatus] = useState<UpdateCheckStatus>('idle');
   const [checkMessage, setCheckMessage] = useState(
-    'Checks against the deployed server on startup and periodically.'
+    'Checks against the deployed server on startup and while running.'
   );
   const [lastCheckedAt, setLastCheckedAt] = useState<number | null>(null);
 
@@ -112,6 +130,7 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
   const swWaitingRef = useRef(false);
   const lastCheckStartRef = useRef(0);
   const inFlightCheckRef = useRef<Promise<UpdateCheckStatus> | null>(null);
+  const reloadTriggeredRef = useRef(false);
 
   const markUpdateDetected = useCallback((remote?: DeployedVersionInfo) => {
     if (remote) {
@@ -127,6 +146,22 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
     );
   }, []);
 
+  const watchInstallingWorker = useCallback(
+    (worker: ServiceWorker | null) => {
+      if (!worker) return;
+      worker.addEventListener('statechange', () => {
+        if (
+          worker.state === 'installed' &&
+          navigator.serviceWorker.controller
+        ) {
+          swWaitingRef.current = true;
+          markUpdateDetected();
+        }
+      });
+    },
+    [markUpdateDetected]
+  );
+
   const checkForUpdates = useCallback(async (): Promise<UpdateCheckStatus> => {
     if (inFlightCheckRef.current) {
       return inFlightCheckRef.current;
@@ -140,8 +175,8 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
         setCheckStatus(nextStatus);
         setCheckMessage(
           swWaitingRef.current
-            ? 'Update available and downloaded locally. Ready to apply.'
-            : 'Could not check: you are offline. Connect to the internet to check for updates.'
+            ? 'Update available and cached locally. Ready to apply.'
+            : 'Could not check for updates: you are offline.'
         );
         setLastCheckedAt(Date.now());
         return nextStatus;
@@ -151,16 +186,17 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
       setCheckStatus('checking');
       setCheckMessage('Checking deployed version...');
 
-      // Ask the browser's Service Worker to check sw.js if registered
       const reg = registrationRef.current;
       if (reg) {
         try {
           await reg.update();
           if (reg.waiting) {
             swWaitingRef.current = true;
+          } else if (reg.installing) {
+            watchInstallingWorker(reg.installing);
           }
         } catch {
-          // Ignore SW update check failure and continue with version endpoint check
+          // Continue with version endpoint check
         }
       }
 
@@ -170,8 +206,7 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
         setLastCheckedAt(Date.now());
 
         const versionChanged =
-          deployed.buildId !== CURRENT_BUILD_ID &&
-          CURRENT_BUILD_ID !== 'dev';
+          deployed.buildId !== CURRENT_BUILD_ID && CURRENT_BUILD_ID !== 'dev';
 
         if (swWaitingRef.current || versionChanged) {
           markUpdateDetected(deployed);
@@ -179,9 +214,10 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
         }
 
         setNeedRefresh(false);
+        setDeferredUntilMatchEnds(false);
         setCheckStatus('up_to_date');
         setCheckMessage(
-          `No update available — running latest build (v${CURRENT_VERSION}).`
+          `You’re up to date (v${CURRENT_VERSION} · ${CURRENT_BUILD_ID}).`
         );
         return 'up_to_date';
       } catch {
@@ -192,7 +228,7 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
         }
         setCheckStatus('error');
         setCheckMessage(
-          'Could not check for updates right now. Verify your connection and try again.'
+          'Could not check for updates. Check your connection or try again.'
         );
         return 'error';
       }
@@ -203,7 +239,7 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
     });
     inFlightCheckRef.current = promise;
     return promise;
-  }, [markUpdateDetected]);
+  }, [markUpdateDetected, watchInstallingWorker]);
 
   useEffect(() => {
     const updateSW = registerSW({
@@ -223,6 +259,12 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
           swWaitingRef.current = true;
           markUpdateDetected();
         }
+        if (registration.installing) {
+          watchInstallingWorker(registration.installing);
+        }
+        registration.addEventListener('updatefound', () => {
+          watchInstallingWorker(registration.installing);
+        });
       },
       onRegisterError() {
         setSwRegistered(false);
@@ -234,9 +276,9 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
     // Startup version check once initial render settles
     const startupTimer = window.setTimeout(() => {
       void checkForUpdates();
-    }, 1200);
+    }, 900);
 
-    // Periodic check every 5 minutes when online & tab visible
+    // Periodic check every 2 minutes while open & visible
     const intervalId = window.setInterval(() => {
       if (
         document.visibilityState === 'visible' &&
@@ -244,12 +286,12 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
       ) {
         void checkForUpdates();
       }
-    }, 5 * 60 * 1000);
+    }, 2 * 60 * 1000);
 
     const handleVisibility = () => {
       if (
         document.visibilityState === 'visible' &&
-        Date.now() - lastCheckStartRef.current > 30_000
+        Date.now() - lastCheckStartRef.current > 20_000
       ) {
         void checkForUpdates();
       }
@@ -268,42 +310,71 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
       document.removeEventListener('visibilitychange', handleVisibility);
       window.removeEventListener('online', handleOnline);
     };
-  }, [checkForUpdates, markUpdateDetected]);
+  }, [checkForUpdates, markUpdateDetected, watchInstallingWorker]);
 
   const applyUpdate = useCallback(async () => {
-    if (!needRefresh) return;
+    if (!needRefresh || isUpdating) return;
     setIsUpdating(true);
+    setDeferredUntilMatchEnds(false);
+
+    const safeReloadOnce = () => {
+      if (reloadTriggeredRef.current) return;
+      reloadTriggeredRef.current = true;
+      window.location.reload();
+    };
 
     try {
       const reg = registrationRef.current;
       if (reg && !reg.waiting) {
         await reg.update().catch(() => undefined);
-        // Give newly found waiting worker a brief moment to install
-        await new Promise((resolve) => window.setTimeout(resolve, 450));
-      }
-
-      if (reg?.waiting || swWaitingRef.current) {
-        if (updateSWRef.current) {
-          // Reload fallback in case controllerchange is delayed
-          window.setTimeout(() => {
-            window.location.reload();
-          }, 2200);
-          await updateSWRef.current(true);
-          return;
+        // Wait briefly if a new worker just started installing
+        if (reg.installing) {
+          await new Promise<void>((resolve) => {
+            const timeout = window.setTimeout(resolve, 1400);
+            reg.installing?.addEventListener('statechange', () => {
+              if (reg.waiting || reg.installing?.state === 'installed') {
+                window.clearTimeout(timeout);
+                resolve();
+              }
+            });
+          });
         }
       }
 
-      // If no SW waiting (e.g. version endpoint detected newer build before SW cached it),
-      // clear Workbox runtime/precache entries if present so fresh HTML/assets load cleanly
-      if ('caches' in window) {
-        const keys = await caches.keys().catch(() => []);
-        await Promise.all(keys.map((k) => caches.delete(k).catch(() => false)));
+      if (reg?.waiting) {
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.addEventListener(
+            'controllerchange',
+            safeReloadOnce,
+            { once: true }
+          );
+        }
+        // Tell the waiting SW to activate immediately (Workbox runs cleanupOutdatedCaches on activate)
+        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        void updateSWRef.current?.(true);
+        window.setTimeout(safeReloadOnce, 2000);
+        return;
       }
-      window.location.reload();
+
+      // If no waiting SW exists (e.g. version endpoint changed before SW cache expired),
+      // safely purge CacheStorage app-shell caches while keeping localStorage/IndexedDB intact.
+      await clearStaticAssetCachesSafely();
+      safeReloadOnce();
     } catch {
-      window.location.reload();
+      await clearStaticAssetCachesSafely();
+      safeReloadOnce();
     }
+  }, [isUpdating, needRefresh]);
+
+  const scheduleUpdateAfterMatch = useCallback(() => {
+    if (!needRefresh) return;
+    setDeferredUntilMatchEnds(true);
+    setBannerDismissed(false);
   }, [needRefresh]);
+
+  const cancelDeferredUpdate = useCallback(() => {
+    setDeferredUntilMatchEnds(false);
+  }, []);
 
   const dismissBanner = useCallback(() => {
     setBannerDismissed(true);
@@ -318,6 +389,7 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
         remoteVersion,
         needRefresh,
         bannerDismissed,
+        deferredUntilMatchEnds,
         offlineReady,
         isUpdating,
         swRegistered,
@@ -326,6 +398,8 @@ export const PWAProvider: React.FC<{ children: React.ReactNode }> = ({
         lastCheckedAt,
         checkForUpdates,
         applyUpdate,
+        scheduleUpdateAfterMatch,
+        cancelDeferredUpdate,
         dismissBanner,
       }}
     >

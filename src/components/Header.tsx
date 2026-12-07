@@ -64,6 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
     currentVersion,
     currentBuildId,
     needRefresh,
+    deferredUntilMatchEnds,
     isUpdating,
     swRegistered,
     checkStatus,
@@ -71,6 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
     lastCheckedAt,
     checkForUpdates,
     applyUpdate,
+    scheduleUpdateAfterMatch,
   } = usePWAUpdate();
   const { activePlayer, authBusy } = useAuth();
 
@@ -635,13 +637,15 @@ export const Header: React.FC<HeaderProps> = ({
                 <p className="font-semibold">
                   {checkStatus === 'checking'
                     ? 'Checking for updates...'
-                    : needRefresh || checkStatus === 'update_available'
-                      ? 'Update available'
-                      : checkStatus === 'up_to_date'
-                        ? 'No update available'
-                        : checkStatus === 'error'
-                          ? 'Could not check for updates'
-                          : 'Version check ready'}
+                    : deferredUntilMatchEnds && hasActiveMatch
+                      ? 'Update queued for after this match'
+                      : needRefresh || checkStatus === 'update_available'
+                        ? 'Update available'
+                        : checkStatus === 'up_to_date'
+                          ? 'You’re up to date'
+                          : checkStatus === 'error'
+                            ? 'Could not check for updates'
+                            : 'Version check ready'}
                 </p>
                 <p className="mt-0.5 text-[11px] opacity-90">{checkMessage}</p>
               </div>
@@ -894,13 +898,16 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-end gap-2.5">
+            <div className="mt-5 flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() => setConfirmActiveMatchUpdate(false)}
-                className="rounded-xl border border-[#2D3548] bg-[#1A202E] px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-200 hover:bg-[#232B3D] min-h-[42px]"
+                onClick={() => {
+                  setConfirmActiveMatchUpdate(false);
+                  scheduleUpdateAfterMatch();
+                }}
+                className="w-full rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs sm:text-sm font-bold text-zinc-950 hover:brightness-110 min-h-[42px]"
               >
-                Finish Match First
+                Update When Match Ends
               </button>
               <button
                 type="button"
@@ -909,9 +916,16 @@ export const Header: React.FC<HeaderProps> = ({
                   setConfirmActiveMatchUpdate(false);
                   void applyUpdate();
                 }}
-                className="rounded-xl bg-[#38BDF8] px-4 py-2.5 text-xs sm:text-sm font-bold text-zinc-950 hover:brightness-110 disabled:opacity-60 min-h-[42px]"
+                className="w-full rounded-xl border border-[#2D3548] bg-[#1A202E] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#232B3D] disabled:opacity-60 min-h-[42px]"
               >
                 {isUpdating ? 'Updating...' : 'Update & Reload Now'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmActiveMatchUpdate(false)}
+                className="w-full rounded-xl px-4 py-2 text-xs font-medium text-zinc-400 hover:text-zinc-200 min-h-[38px]"
+              >
+                Decide Later
               </button>
             </div>
           </div>

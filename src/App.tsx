@@ -9,6 +9,7 @@ import { LoadingScreen } from './components/LoadingScreen';
 import { OnlineLobby } from './components/OnlineLobby';
 import { WelcomeScreen } from './components/WelcomeScreen';
 import { useAuth } from './context/AuthContext';
+import { formatUserFacingFirestoreError } from './firebase';
 import { BotDifficulty } from './game/bot';
 import { CampaignLevel } from './game/campaign';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
@@ -132,9 +133,10 @@ function AppShell() {
         }
       } catch (err) {
         setLoadError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to load player profile. You can retry or continue to the Game Hub.'
+          formatUserFacingFirestoreError(
+            err,
+            'Unable to load player profile. You can retry or continue to the Game Hub.'
+          ).message
         );
       }
     },

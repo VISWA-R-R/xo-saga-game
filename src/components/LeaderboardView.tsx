@@ -8,10 +8,15 @@ import {
   Globe,
   HardDrive,
   Loader2,
+  Lock,
   RefreshCw,
   WifiOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import {
+  FriendlyFirestoreError,
+  formatUserFacingFirestoreError,
+} from '../firebase';
 import { LeaderboardEntryRecord } from '../storage/progressStore';
 
 interface LeaderboardViewProps {
@@ -26,6 +31,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   onGoSignIn,
 }) => {
   const {
+    authReady,
+    sessionMode,
     activePlayer,
     localLeaderboard,
     refreshLocalLeaderboard,
@@ -33,14 +40,18 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     updateDisplayName,
   } = useAuth();
 
+  const isSignedIn = sessionMode === 'signed_in' && activePlayer.mode === 'signed_in';
+
   const [scope, setScope] = useState<'local' | 'global'>(
-    activePlayer.mode === 'signed_in' && isOnline ? 'global' : 'local'
+    isSignedIn && isOnline ? 'global' : 'local'
   );
   const [globalEntries, setGlobalEntries] = useState<LeaderboardEntryRecord[]>(
     []
   );
   const [globalLoading, setGlobalLoading] = useState(false);
-  const [globalError, setGlobalError] = useState<string | null>(null);
+  const [globalError, setGlobalError] = useState<FriendlyFirestoreError | null>(
+    null
+  );
 
   // Display name editor
   const [nameInput, setNameInput] = useState(activePlayer.displayName);
@@ -53,8 +64,20 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   }, [activePlayer.displayName]);
 
   const loadGlobal = useCallback(async () => {
+    if (!authReady) return;
+    if (!isSignedIn) {
+      setGlobalEntries([]);
+      setGlobalError(null);
+      setGlobalLoading(false);
+      return;
+    }
     if (!isOnline) {
-      setGlobalError('Internet connection is required to view the Global Leaderboard.');
+      setGlobalError({
+        kind: 'network',
+        message:
+          'You are offline. Connect to the internet to load the Global Leaderboard.',
+      });
+      setGlobalLoading(false);
       return;
     }
     setGlobalLoading(true);
@@ -64,14 +87,15 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       setGlobalEntries(rows);
     } catch (err) {
       setGlobalError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to load global rankings right now.'
+        formatUserFacingFirestoreError(
+          err,
+          'Unable to load the Global Leaderboard right now. Please try again.'
+        )
       );
     } finally {
       setGlobalLoading(false);
     }
-  }, [fetchGlobalLeaderboard, isOnline]);
+  }, [authReady, fetchGlobalLeaderboard, isOnline, isSignedIn]);
 
   useEffect(() => {
     if (scope === 'local') {
@@ -98,20 +122,33 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       await updateDisplayName(trimmed);
       setNameSaved(true);
       window.setTimeout(() => setNameSaved(false), 1800);
-      if (scope === 'global' && activePlayer.mode === 'signed_in' && isOnline) {
+      if (scope === 'global' && isSignedIn && isOnline) {
         void loadGlobal();
       }
     } catch (err) {
       setNameError(
-        err instanceof Error ? err.message : 'Could not update display name.'
+        formatUserFacingFirestoreError(
+          err,
+          'Could not update display name right now. Please try again.'
+        ).message
       );
     } finally {
       setSavingName(false);
     }
   };
 
-  const activeEntries = scope === 'local' ? localLeaderboard : globalEntries;
-  const champion = activeEntries.length > 0 ? activeEntries[0] : null;
+  const canShowGlobalTable =
+    scope === 'global' && isOnline && isSignedIn && !globalLoading && !globalError;
+  const activeEntries =
+    scope === 'local'
+      ? localLeaderboard
+      : canShowGlobalTable
+        ? globalEntries
+        : [];
+  const showRankingsSection =
+    scope === 'local' || canShowGlobalTable;
+  const champion =
+    showRankingsSection && activeEntries.length > 0 ? activeEntries[0] : null;
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 sm:px-6 py-8 sm:py-10 space-y-6">
@@ -130,7 +167,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           </h1>
           <p className="mt-1.5 text-sm text-zinc-300">
             Local rankings are saved strictly on this device. Global rankings
-            include signed-in Google accounts synced to Firestore.
+            are separate and require a signed-in Google account.
           </p>
         </div>
       </div>
@@ -152,8 +189,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
                 Your Display Name (
-                {activePlayer.mode === 'signed_in'
-                  ? 'Google Account · Global & Local'
+                {isSignedIn
+                  ? 'Google Account · Global Leaderboard'
                   : 'Guest · Local Device Only'}
                 )
               </span>
@@ -230,12 +267,12 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           </button>
         </div>
 
-        {scope === 'global' && isOnline && (
+        {scope === 'global' && isOnline && isSignedIn && (
           <button
             type="button"
             disabled={globalLoading}
             onClick={() => void loadGlobal()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#262E3E] bg-[#131720] px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-[#1B2130] min-h-[38px]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#262E3E] bg-[#131720] px-3 py-2 text-xs font-semibold text-zinc-200 hover:bg-[#1B2130] disabled:opacity-50 min-h-[38px]"
           >
             <RefreshCw
               className={`w-3.5 h-3.5 ${globalLoading ? 'animate-spin' : ''}`}
@@ -254,57 +291,119 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           ranked.
         </div>
       ) : (
-        <div className="rounded-xl border border-[#252C3B] bg-[#131720] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm text-zinc-300">
-          <span>
-            <strong className="text-white">Global Leaderboard:</strong> Shared
-            online rankings for signed-in Google accounts.
-          </span>
-          {activePlayer.mode === 'guest' && (
+        <div className="rounded-xl border border-[#252C3B] bg-[#131720] px-4 py-3 text-xs sm:text-sm text-zinc-300">
+          <strong className="text-white">Global Leaderboard:</strong> Shared
+          online rankings for signed-in Google accounts. Local guest scores are
+          never mixed into global rankings.
+        </div>
+      )}
+
+      {/* Global Signed-Out State (Guest / Unauthenticated) */}
+      {scope === 'global' && !isSignedIn && (
+        <section
+          aria-label="Sign in required for Global Leaderboard"
+          className="rounded-2xl border border-[#2A3346] bg-[#131720] p-6 sm:p-8 text-center space-y-4"
+        >
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-[#38BDF8]/15 text-[#38BDF8]">
+            <Lock className="w-6 h-6" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="font-display text-xl font-bold text-white">
+              Sign in with Google to view the Global Leaderboard
+            </h2>
+            <p className="mt-1.5 text-sm text-zinc-300 max-w-md mx-auto">
+              Only signed-in Google accounts can view or submit scores to the
+              shared Global Leaderboard. Your device-only scores remain available
+              in the Local tab.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
             <button
               type="button"
               onClick={onGoSignIn}
-              className="text-xs font-bold text-[#38BDF8] hover:underline shrink-0 text-left"
+              className="rounded-xl bg-white px-5 py-2.5 text-xs sm:text-sm font-bold text-zinc-950 hover:bg-zinc-100 transition-colors min-h-[42px]"
             >
-              Sign in with Google to submit your rank →
+              Sign in with Google
             </button>
-          )}
-        </div>
+            <button
+              type="button"
+              onClick={() => setScope('local')}
+              className="rounded-xl border border-[#2D3548] bg-[#1A202E] px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-[#222A3C] transition-colors min-h-[42px]"
+            >
+              View Local Leaderboard
+            </button>
+          </div>
+        </section>
       )}
 
-      {/* Global Loading / Offline / Error States */}
-      {scope === 'global' && !isOnline && (
+      {/* Global Offline State */}
+      {scope === 'global' && isSignedIn && !isOnline && (
         <div
           role="status"
-          className="flex items-center gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm text-amber-200"
         >
-          <WifiOff className="w-5 h-5 shrink-0" aria-hidden="true" />
-          <span>
-            You are offline. Reconnect to view the Global Leaderboard, or switch
-            to the Local Leaderboard tab.
-          </span>
-        </div>
-      )}
-
-      {scope === 'global' && isOnline && globalError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200"
-        >
-          <div className="flex items-center gap-2.5">
-            <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>{globalError}</span>
+          <div className="flex items-center gap-3">
+            <WifiOff className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>
+              You are offline. Reconnect to view the Global Leaderboard, or
+              switch to the Local (Device Only) tab.
+            </span>
           </div>
           <button
             type="button"
-            onClick={() => void loadGlobal()}
-            className="text-xs font-bold underline shrink-0"
+            onClick={() => setScope('local')}
+            className="text-xs font-bold underline shrink-0 text-left"
           >
-            Retry
+            Open Local Tab
           </button>
         </div>
       )}
 
-      {scope === 'global' && globalLoading && (
+      {/* Global Permission-Denied / Network / Error State (Never raw JSON) */}
+      {scope === 'global' && isSignedIn && isOnline && globalError && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-red-500/40 bg-red-500/10 p-4 text-sm text-red-200"
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <p className="font-semibold text-white">
+                {globalError.kind === 'permission-denied'
+                  ? 'Global Leaderboard Permission Error'
+                  : globalError.kind === 'network'
+                    ? 'Connection Error'
+                    : 'Unable to Load Global Leaderboard'}
+              </p>
+              <p className="mt-0.5 text-xs sm:text-sm text-red-200/95">
+                {globalError.message}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {globalError.kind === 'auth-required' ? (
+              <button
+                type="button"
+                onClick={onGoSignIn}
+                className="rounded-lg bg-white px-3 py-1.5 text-xs font-bold text-zinc-950 hover:bg-zinc-100"
+              >
+                Sign in
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void loadGlobal()}
+                className="rounded-lg border border-red-400/50 bg-red-500/20 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-500/30"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Global Loading State */}
+      {scope === 'global' && isSignedIn && isOnline && globalLoading && (
         <div className="flex items-center justify-center gap-2 rounded-2xl border border-[#232936] bg-[#131720] p-10 text-sm text-zinc-300">
           <Loader2 className="w-5 h-5 animate-spin text-[#38BDF8]" aria-hidden="true" />
           <span>Loading Global Leaderboard...</span>
@@ -312,49 +411,48 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       )}
 
       {/* Current Champion Spotlight */}
-      {!(scope === 'global' && (globalLoading || !isOnline || globalError)) &&
-        champion && (
-          <section
-            aria-label="Current Champion"
-            className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-500/15 via-[#171C27] to-[#131720] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-          >
-            <div className="flex items-center gap-3.5">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 shrink-0">
-                <Crown className="w-6 h-6" aria-hidden="true" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-amber-300">
-                  {scope === 'local'
-                    ? 'Current Local Champion · Rank #1'
-                    : 'Current Global Champion · Rank #1'}
-                </p>
-                <h2 className="font-display text-xl font-extrabold text-white">
-                  {champion.displayName}
-                </h2>
-              </div>
+      {champion && (
+        <section
+          aria-label="Current Champion"
+          className="rounded-2xl border border-amber-400/50 bg-gradient-to-r from-amber-500/15 via-[#171C27] to-[#131720] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-400/20 text-amber-300 shrink-0">
+              <Crown className="w-6 h-6" aria-hidden="true" />
             </div>
+            <div>
+              <p className="text-xs font-bold text-amber-300">
+                {scope === 'local'
+                  ? 'Current Local Champion · Rank #1'
+                  : 'Current Global Champion · Rank #1'}
+              </p>
+              <h2 className="font-display text-xl font-extrabold text-white">
+                {champion.displayName}
+              </h2>
+            </div>
+          </div>
 
-            <div className="flex items-center gap-5 font-mono-nums text-sm">
-              <div>
-                <p className="text-[11px] text-zinc-400">Points</p>
-                <p className="text-lg font-bold text-white">{champion.points}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-zinc-400">Wins</p>
-                <p className="text-lg font-bold text-emerald-400">{champion.wins}</p>
-              </div>
-              <div>
-                <p className="text-[11px] text-zinc-400">Levels</p>
-                <p className="text-lg font-bold text-[#38BDF8]">
-                  {champion.completedLevelsCount}/20
-                </p>
-              </div>
+          <div className="flex items-center gap-5 font-mono-nums text-sm">
+            <div>
+              <p className="text-[11px] text-zinc-400">Points</p>
+              <p className="text-lg font-bold text-white">{champion.points}</p>
             </div>
-          </section>
-        )}
+            <div>
+              <p className="text-[11px] text-zinc-400">Wins</p>
+              <p className="text-lg font-bold text-emerald-400">{champion.wins}</p>
+            </div>
+            <div>
+              <p className="text-[11px] text-zinc-400">Levels</p>
+              <p className="text-lg font-bold text-[#38BDF8]">
+                {champion.completedLevelsCount}/20
+              </p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Rankings Table or Empty State */}
-      {!(scope === 'global' && (globalLoading || !isOnline || globalError)) && (
+      {showRankingsSection && (
         <section
           aria-label={
             scope === 'local' ? 'Local Rankings' : 'Global Rankings'
@@ -371,7 +469,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
               <p className="mt-1.5 text-sm text-zinc-400 max-w-md mx-auto">
                 {scope === 'local'
                   ? 'Play a Bot match, Online match, or Campaign stage to appear on this device’s Local Leaderboard.'
-                  : 'Sign in with Google and complete a match to claim Rank #1 on the Global Leaderboard.'}
+                  : 'Complete a Bot, Online, or Campaign match while signed in to claim Rank #1 on the Global Leaderboard.'}
               </p>
             </div>
           ) : (

@@ -179,15 +179,19 @@ async function ensureCloudProfile(firebaseUser: User): Promise<CloudUserData> {
     };
   } else {
     const d = snap.data();
+    const toNonNegInt = (val: unknown, max: number) =>
+      typeof val === 'number' && Number.isFinite(val)
+        ? Math.min(max, Math.max(0, Math.floor(val)))
+        : 0;
     result = {
       uid,
       displayName: sanitizeDisplayName(String(d.displayName ?? fallbackName), fallbackName),
       email: String(d.email ?? email),
       photoURL: typeof d.photoURL === 'string' ? d.photoURL : photoURL,
-      points: typeof d.points === 'number' ? d.points : 0,
-      wins: typeof d.wins === 'number' ? d.wins : 0,
-      draws: typeof d.draws === 'number' ? d.draws : 0,
-      losses: typeof d.losses === 'number' ? d.losses : 0,
+      points: toNonNegInt(d.points, 2000000),
+      wins: toNonNegInt(d.wins, 1000000),
+      draws: toNonNegInt(d.draws, 1000000),
+      losses: toNonNegInt(d.losses, 1000000),
       completedLevels: Array.isArray(d.completedLevels)
         ? Array.from(
             new Set(
@@ -196,7 +200,9 @@ async function ensureCloudProfile(firebaseUser: User): Promise<CloudUserData> {
                   typeof n === 'number' && Number.isInteger(n) && n >= 1 && n <= 20
               )
             )
-          ).sort((a, b) => a - b)
+          )
+            .sort((a, b) => a - b)
+            .slice(0, 20)
         : [],
     };
   }
@@ -355,7 +361,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
   const updateDisplayName = useCallback(
     async (newName: string) => {
       const clean = sanitizeDisplayName(newName, 'Player');
-      if (sessionMode === 'signed_in' && auth.currentUser && cloudProfile) {
+      if (sessionMode === 'signed_in' && auth.currentUser) {
+        const base = cloudProfile ?? (await ensureCloudProfile(auth.currentUser));
         const uid = auth.currentUser.uid;
         const userPath = `users/${uid}`;
         const lbPath = `leaderboard/${uid}`;
@@ -375,7 +382,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
         } catch (error) {
           handleFirestoreError(error, OperationType.UPDATE, lbPath);
         }
-        setCloudProfile((prev) => (prev ? { ...prev, displayName: clean } : prev));
+        setCloudProfile({ ...base, displayName: clean });
         return;
       }
 
@@ -519,14 +526,63 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     LeaderboardEntryRecord[]
   > => {
     const path = 'leaderboard';
-    try {
-      const q = query(
-        collection(db, path),
-        where('isPublic', '==', true),
-        orderBy('points', 'desc'),
-        limit(25)
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      handleFirestoreError(
+        new Error('AUTH_REQUIRED'),
+        OperationType.LIST,
+        path
       );
-      const snap = await getDocs(q);
+    }
+    if (!currentUser.emailVerified) {
+      handleFirestoreError(
+        new Error('EMAIL_NOT_VERIFIED'),
+        OperationType.LIST,
+        path
+      );
+    }
+
+    if (!cloudProfile) {
+      const synced = await ensureCloudProfile(currentUser);
+      setCloudProfile(synced);
+    }
+
+    try {
+      let snap;
+      try {
+        const q = query(
+          collection(db, path),
+          where('isPublic', '==', true),
+          orderBy('points', 'desc'),
+          limit(25)
+        );
+        snap = await getDocs(q);
+      } catch (primaryError) {
+        const msg =
+          primaryError instanceof Error
+            ? primaryError.message.toLowerCase()
+            : '';
+        const code =
+          typeof primaryError === 'object' &&
+          primaryError !== null &&
+          'code' in primaryError
+            ? String((primaryError as { code: unknown }).code).toLowerCase()
+            : '';
+        if (
+          code.includes('failed-precondition') ||
+          msg.includes('requires an index')
+        ) {
+          const fallbackQuery = query(
+            collection(db, path),
+            where('isPublic', '==', true),
+            limit(50)
+          );
+          snap = await getDocs(fallbackQuery);
+        } else {
+          throw primaryError;
+        }
+      }
+
       const rows: LeaderboardEntryRecord[] = [];
       snap.forEach((docSnap) => {
         const d = docSnap.data();
@@ -549,7 +605,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, path);
     }
-  }, []);
+  }, [cloudProfile]);
 
   const activePlayer: ActivePlayerSummary = useMemo(() => {
     if (sessionMode === 'signed_in' && user) {

@@ -169,8 +169,11 @@ service cloud.firestore {
     }
 
     match /leaderboard/{userId} {
-      allow get: if isValidId(userId) && existing().isPublic == true;
-      allow list: if resource.data.isPublic == true && resource.data.points is int;
+      allow get: if isValidId(userId)
+        && isVerifiedUser()
+        && resource != null
+        && existing().isPublic == true;
+      allow list: if isVerifiedUser() && resource.data.isPublic == true;
 
       allow create: if isValidId(userId)
         && isOwner(userId)

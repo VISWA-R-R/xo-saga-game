@@ -1,0 +1,6 @@
+{
+  "name": "XO Arena — Tic-Tac-Toe",
+  "description": "Play Tic-Tac-Toe locally, offline against an adaptive AI bot, or online in real time via room codes and shareable links.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

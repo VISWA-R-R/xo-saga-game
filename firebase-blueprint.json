@@ -1,0 +1,152 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, career stats, and XO Saga campaign progress.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Player display name.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Optional Google profile photo URL.",
+          "maxLength": 500
+        },
+        "points": {
+          "type": "integer",
+          "description": "Total career points earned (1 per win or draw)."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total wins recorded while signed in."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total losses recorded while signed in."
+        },
+        "draws": {
+          "type": "integer",
+          "description": "Total draws recorded while signed in."
+        },
+        "completedLevels": {
+          "type": "array",
+          "description": "Sorted list of completed campaign level numbers (1-20)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile or stats update."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "points",
+        "wins",
+        "losses",
+        "draws",
+        "completedLevels",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII global leaderboard ranking entry for a signed-in player.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the ranked player.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public display name shown on the global leaderboard.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "points": {
+          "type": "integer",
+          "description": "Total career points."
+        },
+        "wins": {
+          "type": "integer",
+          "description": "Total wins."
+        },
+        "draws": {
+          "type": "integer",
+          "description": "Total draws."
+        },
+        "losses": {
+          "type": "integer",
+          "description": "Total losses."
+        },
+        "completedLevelsCount": {
+          "type": "integer",
+          "description": "Number of campaign levels completed (0-20)."
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Explicit opt-in flag indicating non-PII global ranking visibility."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when ranking was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "points",
+        "wins",
+        "draws",
+        "losses",
+        "completedLevelsCount",
+        "isPublic",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile, PII, stats, and campaign progress owned strictly by the authenticated user."
+    },
+    "/leaderboard/{userId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Public non-PII global leaderboard rankings writable only by the owning verified user."
+    }
+  }
+}
